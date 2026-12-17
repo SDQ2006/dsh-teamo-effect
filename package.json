@@ -1,8 +1,9 @@
 {
   "name": "dsh-teamo-effort",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "description": "Teamo 模型强度：把选定的 reasoning_effort 注入发往 TeamoRouter 的模型请求。",
+  "repository": { "type": "git", "url": "https://github.com/leoweyr/dsh-teamo-effect" },
   "type": "module",
   "main": "lib/index.js",
   "exports": {

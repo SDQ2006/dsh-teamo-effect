@@ -16,9 +16,11 @@
  *    the hand-declared TeamoRouter route today — DSH would reject an explicit
  *    `reasoningEffort` with `UNSUPPORTED_REASONING_EFFORT` before any provider
  *    I/O. For those models the value is applied one layer lower, to the wire
- *    JSON of requests addressed to the configured TeamoRouter endpoints, as the
- *    protocol field `reasoning_effort`. `off` sends no field at all and lets the
- *    gateway default stand.
+ *    JSON of requests addressed to the configured TeamoRouter endpoints. A
+ *    Chat Completions request gets the top-level `reasoning_effort` field; an
+ *    OpenAI Responses request gets the nested `reasoning.effort` field the
+ *    Responses API documents. `off` sends no field at all and lets the gateway
+ *    default stand.
  *
  * @module dsh-teamo-effort
  */
@@ -59,7 +61,7 @@ export interface TeamoEffortConfig {
   providers: string[]
   /** Exact model ids the preference applies to; empty means every model. */
   models: string[]
-  /** Endpoint prefixes whose outbound JSON bodies receive `reasoning_effort`. */
+  /** Endpoint prefixes whose outbound JSON bodies receive the reasoning field. */
   endpoints: string[]
 }
 
@@ -149,6 +151,19 @@ function requestUrl(input: unknown): string | undefined {
   return undefined
 }
 
+/**
+ * Whether a request targets the OpenAI Responses API. The OpenAI SDK appends
+ * `/responses` to the configured base URL, so both `.../v1/responses` and a
+ * gateway base that already ends in `/responses` match.
+ */
+function isResponsesEndpoint(url: string): boolean {
+  try {
+    return new URL(url).pathname.replace(/\/+$/, '').endsWith('/responses')
+  } catch {
+    return false
+  }
+}
+
 /** Drop `reasoningEffort` without touching the frozen proposal. */
 function withoutEffort(config: LlmCallConfig): LlmCallConfig {
   if (config.reasoningEffort === undefined) return config
@@ -234,10 +249,22 @@ class OutboundInjector {
     if (model === undefined) return undefined
     const effort = this.efforts.get(model)
     if (effort === undefined) return undefined
-    // The resolved adapter, or another extension, already stated its own value.
-    if (body[TEAMO_EFFORT_FIELD] !== undefined) return undefined
 
-    body[TEAMO_EFFORT_FIELD] = effort
+    if (isResponsesEndpoint(url)) {
+      // The Responses API carries effort at reasoning.effort. Leave a body that
+      // already states an effort — or has a non-object reasoning value — alone.
+      const existing = body.reasoning
+      if (existing !== undefined && (typeof existing !== 'object' || existing === null || Array.isArray(existing))) {
+        return undefined
+      }
+      const reasoning = existing as Record<string, unknown> | undefined
+      if (reasoning?.effort !== undefined) return undefined
+      body.reasoning = { ...reasoning, effort }
+    } else {
+      // The resolved adapter, or another extension, already stated its own value.
+      if (body[TEAMO_EFFORT_FIELD] !== undefined) return undefined
+      body[TEAMO_EFFORT_FIELD] = effort
+    }
     try {
       return { input, init: { ...init, body: JSON.stringify(body) } }
     } catch (error) {

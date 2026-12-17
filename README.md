@@ -1,6 +1,7 @@
 # dsh-teamo-effort
 
-DSH 插件：把用户选择的 **Teamo 模型强度**（`reasoning_effort`）注入发往
+DSH 插件：把用户选择的 **Teamo 模型强度**（Chat Completions 的 `reasoning_effort`，
+或 Responses API 的 `reasoning.effort`）注入发往
 **TeamoRouter** 的模型请求。安装后在设置页多出一页「Teamo 模型强度」，用下拉菜单
 选择 `Off / Low / Medium / High`；并在输入框右侧提供一个与 **dsh-effort-switcher 同款**
 的折叠式强度控件：平时只显示 `Teamo 强度 · High`，点开才出现滑条。
@@ -30,8 +31,11 @@ DSH 插件：把用户选择的 **Teamo 模型强度**（`reasoning_effort`）�
 
 | 选择 | 发往 TeamoRouter 的请求 |
 |---|---|
-| `Off` | 不下发 `reasoning_effort`，走上游默认 |
-| `Low` / `Medium` / `High` | JSON body 里写入 `reasoning_effort: "<档位>"` |
+| `Off` | 不下发推理字段，走上游默认 |
+| `Low` / `Medium` / `High` | Chat Completions 写入 `reasoning_effort: "<档位>"`；Responses 写入 `reasoning: { effort: "<档位>" }` |
+
+ 响应格式按请求 URL 判断：发往 `/responses` 的请求使用嵌套的 `reasoning.effort`，
+ 其他 OpenAI-compatible 路径继续使用顶层 `reasoning_effort`。
 
 过滤条件（可选，留空表示全部）：
 
@@ -63,14 +67,18 @@ DSH 插件：把用户选择的 **Teamo 模型强度**（`reasoning_effort`）�
 
 ## 文件结构
 
+仓库根目录就是 DSH 读取的插件包根目录（`package.json` / `cordis.patch.yml` 必须在根目录，
+不能只放在 `dsh-teamo-effort/` 这样的子目录里）：
+
 ```text
-dsh-teamo-effort/
+.
 ├── package.json          # dsh.bundle / dsh.client / exports['./client']
 ├── cordis.patch.yml      # 安装时插入的插件行（id: teamo-effort）
 ├── tsconfig.json         # 源码类型检查（构建用 esbuild）
 ├── scripts/build.mjs     # Host: ESM；Client: CJS 工厂 + __ModuleLoader__ 包装
 ├── locale/{zh,en}.json   # 插件页显示用的标题与描述
 ├── icon.svg
+├── lib/                  # 构建产物（随包提交）
 └── src/
     ├── shared.ts         # 两半共用的 TEAMO_EFFORT_NS 与档位定义
     ├── index.ts          # Host 半：Config、agent/request 瀑布、外发注入
@@ -81,12 +89,26 @@ dsh-teamo-effort/
 
 ## 安装
 
+从 GitHub 安装（仓库根目录就是插件包，DSH 的「添加插件」直接接受这个地址）：
+
+```text
+https://github.com/leoweyr/dsh-teamo-effect
+```
+
+或者用 CLI：
+
 ```powershell
-# 在 package.json / cordis.patch.yml 所在的包目录执行
+dsh plugin --profile desktop add github:leoweyr/dsh-teamo-effect
+```
+
+本地检出的仓库同样可以安装：
+
+```powershell
+# 在仓库根目录（package.json / cordis.patch.yml 所在的目录）执行
 dsh plugin --profile desktop add .
 ```
 
-命令会把本包链接进 profile 并（因为 `dsh.bundle`）把 `teamo-effort` 行加入
+命令会把本包加入 profile 的依赖，并（因为 `dsh.bundle`）把 `teamo-effort` 行加入
 `dsh.profile.bundles`。随后**完整重启对应 profile**（DSH 只在进程启动时扫描
 `dsh.client`）。
 

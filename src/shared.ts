@@ -17,7 +17,7 @@
  */
 export const TEAMO_EFFORT_NS = 'teamo-effort'
 
-/** The protocol field this plugin writes into an outbound TeamoRouter request. */
+/** The top-level field this plugin writes into an outbound OpenAI-compatible Chat Completions request. */
 export const TEAMO_EFFORT_FIELD = 'reasoning_effort'
 
 /** Selectable strengths, weakest first. `off` sends no field at all. */
